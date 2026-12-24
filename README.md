@@ -1,5 +1,7 @@
 # TIMEFALL: LAST DEFENDER
 
-Mobile browser survival shooter. Drag anywhere on the playfield to move; your weapon fires automatically.
+Portrait mobile survival shooter. Drag to move, auto-fire, and hold the timelines through escalating waves.
 
-Play from `index.html` on GitHub Pages. Best scores are stored locally in the browser.
+Transparent WebP cutouts, a layered ruined-skyline battlefield, and local Orbitron / Rajdhani fonts keep the game readable on phone screens. Best scores are stored locally in the browser.
+
+Play from `index.html` on GitHub Pages, or serve the folder over HTTP. Add `?wave=5` to jump into a boss wave for testing.
