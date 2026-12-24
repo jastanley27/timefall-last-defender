@@ -67,10 +67,11 @@ const bossHpFill = document.getElementById('bosshpfill');
 const touchZone = document.getElementById('touchzone');
 const pauseBtn = document.getElementById('pause-btn');
 
-let W=0, H=0;
+let W=0, H=0, scale=1;
 function resize() {
   W = window.innerWidth; H = window.innerHeight;
-  const dpr = Math.min(window.devicePixelRatio || 1, 3); // better quality on Pro Max
+  scale = Math.max(1, W / 390); // scale up on larger phones like Pro Max
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
   canvas.width = W * dpr; canvas.height = H * dpr;
   canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -130,8 +131,8 @@ const upgradesPool = [
 
 function resetGame() {
   player = {
-    x: W*0.5, y: H*0.78, r:26, speed:240,
-    hp:100, maxHp:100, damage:16, fireRate:0.26, fireTimer:0,
+    x: W*0.5, y: H*0.78, r:28*scale, speed:260*scale,
+    hp:100, maxHp:100, damage:16, fireRate:0.24, fireTimer:0,
     projectiles:1, pierce:0, chain:false, explosive:false, regen:0, crit:0.1
   };
   enemies=[]; projectiles=[]; particles=[]; drones=[];
@@ -163,12 +164,12 @@ function spawnParticle(x,y,color,count,speed,life) {
 function spawnEnemy(defIdx, isBoss=false) {
   const def = enemyDefs[defIdx % enemyDefs.length];
   const x = 50 + Math.random()*(W-100);
-  const y = -60 - Math.random()*40;
-  const scale = 1 + wave*0.08;
+  const y = -90 - Math.random()*70;
+  const scaleMul = 1 + wave*0.07;
   const e = {
-    x, y, r: def.r*(isBoss?1.8:1), hp:(def.hp*(isBoss?8:1))*scale, maxHp:(def.hp*(isBoss?8:1))*scale,
-    speed: def.speed*(isBoss?0.5:1)*(1+wave*0.025), dmg:def.dmg*(isBoss?1.5:1),
-    sprite: def.sprite, flying: def.flying, isBoss, hitFlash:0
+    x, y, r: def.r*scale*(isBoss?1.9:1), hp:(def.hp*(isBoss?8:1))*scaleMul, maxHp:(def.hp*(isBoss?8:1))*scaleMul,
+    speed: def.speed*scale*(isBoss?0.48:1)*(1+wave*0.02), dmg:def.dmg*(isBoss?1.5:1),
+    sprite: def.sprite, flying: def.flying, isBoss, hitFlash:0, vx:(Math.random()-0.5)*30
   };
   if (isBoss) boss = e;
   enemies.push(e);
@@ -313,21 +314,23 @@ function update(dt) {
     }
   }
 
-  // Enemies (move downward)
+  // Enemies (move downward with slight drift)
   for (let i=enemies.length-1;i>=0;i--) {
     const e = enemies[i];
     if (e.hitFlash>0) e.hitFlash -= dt;
     e.y += e.speed * dt;
-    if (e.flying) e.x += Math.sin(time*1.8 + e.y*0.01)*40*dt;
-    if (Math.hypot(e.x-player.x, e.y-player.y) < e.r + player.r - 6) {
-      player.hp -= e.dmg * dt * 2.0;
-      shake = Math.max(shake, 7);
+    e.x += e.vx * dt;
+    if (e.flying) e.x += Math.sin(time*1.6 + e.y*0.008)*50*dt;
+    e.x = Math.max(e.r+10, Math.min(W-e.r-10, e.x));
+    if (Math.hypot(e.x-player.x, e.y-player.y) < e.r + player.r - 8) {
+      player.hp -= e.dmg * dt * 1.8;
+      shake = Math.max(shake, 8);
       if (player.hp <= 0) { player.hp=0; gameOverScreen(); return; }
     }
-    if (e.y > H + 60 || e.hp <= 0) {
+    if (e.y > H + 80 || e.hp <= 0) {
       if (e.hp <= 0) {
         kills++;
-        spawnParticle(e.x, e.y, '#ff8060', e.isBoss?32:12, 120, 0.5);
+        spawnParticle(e.x, e.y, e.isBoss?'#ff6040':'#ff8060', e.isBoss?40:14, 140, 0.55);
         if (e.isBoss) boss=null;
       }
       enemies.splice(i,1);
@@ -341,7 +344,14 @@ function update(dt) {
     p.vx *= 0.95; p.vy *= 0.95;
     if (p.life<=0) particles.splice(i,1);
   }
-  if (shake>0) shake *= 0.86;
+  // ambient drifting sparks
+  if (Math.random() < dt * 8) {
+    particles.push({
+      x: Math.random()*W, y: Math.random()*H*0.6,
+      vx: (Math.random()-0.5)*15, vy: 20 + Math.random()*30,
+      life: 1.2 + Math.random(), maxLife: 2, color: 'rgba(140,180,255,0.4)', size: 1.5 + Math.random()*2
+    });
+  }
 
   if (waveTimer > waveDuration && enemies.length === 0 && !boss) showUpgrades();
   updateHUD();
@@ -433,13 +443,13 @@ function draw() {
     ctx.restore();
   }
 
-  // Enemies (coming from top, descending)
+  // Enemies
   for (const e of enemies) {
     const img = sprites[e.sprite];
-    const size = e.r * 2.8;
+    const size = e.r * 2.9;
     ctx.save();
-    if (e.hitFlash > 0) ctx.globalAlpha = 0.55;
-    const drawn = drawSprite(img, e.x, e.y, size, e.isBoss ? '#ff4060' : '#a070ff');
+    if (e.hitFlash > 0) ctx.globalAlpha = 0.5;
+    const drawn = drawSprite(img, e.x, e.y, size, e.isBoss ? '#ff5060' : '#b080ff');
     if (!drawn) {
       ctx.fillStyle = '#8060a0';
       ctx.beginPath();
@@ -449,23 +459,11 @@ function draw() {
     ctx.restore();
   }
 
-  // Drones
-  for (const d of drones) {
-    ctx.save();
-    ctx.fillStyle = '#80ffc0';
-    ctx.shadowColor = '#80ffc0';
-    ctx.shadowBlur = 14;
-    ctx.beginPath();
-    ctx.arc(d.x, d.y, 8, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
   // Player
   const pImg = sprites.player;
   if (player) {
-    const size = player.r * 3.4;
-    const drawn = drawSprite(pImg, player.x, player.y, size, '#40a0ff');
+    const size = player.r * 3.2;
+    const drawn = drawSprite(pImg, player.x, player.y, size, '#50b0ff');
     if (!drawn) {
       ctx.fillStyle = '#2060c0';
       ctx.beginPath();
