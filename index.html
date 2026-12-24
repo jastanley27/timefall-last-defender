@@ -144,7 +144,7 @@ const playfield = document.getElementById('playfield');
 const pauseBtn = document.getElementById('pause-btn');
 
 const BEST_KEY = 'timefall-last-defender-best';
-let W = 0, H = 0, dpr = 1;
+let W = 0, H = 0, dpr = 1, scale = 1;
 let vignetteCanvas = null, atmosCanvas = null;
 const glowSprites = {};
 let player = null, targetX = 0;
@@ -206,6 +206,7 @@ function rebuildCaches() {
 function resize() {
   const size = viewportSize();
   W = size.w; H = size.h;
+  scale = Math.max(1, W / 390);
   dpr = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = Math.max(1, Math.round(W * dpr));
   canvas.height = Math.max(1, Math.round(H * dpr));
@@ -214,6 +215,8 @@ function resize() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   rebuildCaches();
   if (player) {
+    player.r = 28 * scale;
+    player.speed = 270 * scale;
     player.y = H * 0.78;
     player.x = Math.max(player.r + 8, Math.min(W - player.r - 8, player.x));
     targetX = player.x;
@@ -339,8 +342,8 @@ function availableUpgrades() {
 
 function resetGame() {
   player = {
-    x: W * 0.5, y: H * 0.78, r: 26, speed: 280,
-    hp: 100, maxHp: 100, damage: 16, fireRate: 0.26, fireTimer: 0,
+    x: W * 0.5, y: H * 0.78, r: 28 * scale, speed: 270 * scale,
+    hp: 100, maxHp: 100, damage: 16, fireRate: 0.25, fireTimer: 0,
     projectiles: 1, pierce: 0, chain: false, explosive: false, regen: 0, crit: 0.1,
     hitFlash: 0
   };
@@ -390,17 +393,18 @@ function spawnParticle(x, y, color, count, speed, life) {
 function spawnEnemy(defIdx, isBoss) {
   const def = enemyDefs[defIdx % enemyDefs.length];
   const x = 50 + Math.random() * (W - 100);
-  const y = -70 - Math.random() * 40;
-  const scale = 1 + wave * 0.08;
+  const y = -90 - Math.random() * 50;
+  const scaleMul = 1 + wave * 0.08;
   const e = {
     id: nextEnemyId++,
-    x, y, r: def.r * (isBoss ? 1.8 : 1),
-    hp: (def.hp * (isBoss ? 8 : 1)) * scale,
-    maxHp: (def.hp * (isBoss ? 8 : 1)) * scale,
-    speed: def.speed * (isBoss ? 0.5 : 1) * (1 + wave * 0.025),
+    x, y, r: def.r * scale * (isBoss ? 1.85 : 1),
+    hp: (def.hp * (isBoss ? 8 : 1)) * scaleMul,
+    maxHp: (def.hp * (isBoss ? 8 : 1)) * scaleMul,
+    speed: def.speed * scale * (isBoss ? 0.5 : 1) * (1 + wave * 0.025),
     dmg: def.dmg * (isBoss ? 1.5 : 1),
     sprite: def.sprite, flying: def.flying, isBoss: !!isBoss, hitFlash: 0,
-    drawH: def.drawH * (isBoss ? 1.7 : 1)
+    drawH: def.drawH * (isBoss ? 1.7 : 1),
+    vx: (Math.random() - 0.5) * 30
   };
   if (isBoss) boss = e;
   enemies.push(e);
@@ -617,19 +621,21 @@ function update(dt) {
     const e = enemies[i];
     if (e.hitFlash > 0) e.hitFlash -= dt;
     e.y += e.speed * dt;
-    if (e.flying) e.x += Math.sin(time * 1.8 + e.y * 0.01) * 40 * dt;
-    if (Math.hypot(e.x - player.x, e.y - player.y) < e.r + player.r - 6) {
-      player.hp -= e.dmg * dt * 2.0;
+    e.x += (e.vx || 0) * dt;
+    if (e.flying) e.x += Math.sin(time * 1.6 + e.y * 0.008) * 50 * dt;
+    e.x = Math.max(e.r + 10, Math.min(W - e.r - 10, e.x));
+    if (Math.hypot(e.x - player.x, e.y - player.y) < e.r + player.r - 8) {
+      player.hp -= e.dmg * dt * 1.8;
       player.hitFlash = 0.1;
-      shake = Math.max(shake, 7);
+      shake = Math.max(shake, 8);
       if (player.hp <= 0) { player.hp = 0; gameOverScreen(); return; }
     }
     const dead = e.hp <= 0;
-    const escaped = e.y > H + 60;
+    const escaped = e.y > H + 80;
     if (dead || escaped) {
       if (dead) {
         kills++;
-        spawnParticle(e.x, e.y, '#ff8060', e.isBoss ? 28 : 10, 120, 0.5);
+        spawnParticle(e.x, e.y, e.isBoss ? '#ff6040' : '#ff8060', e.isBoss ? 32 : 12, 140, 0.55);
       }
       if (e.isBoss || e === boss) boss = null;
       enemies.splice(i, 1);
@@ -643,6 +649,13 @@ function update(dt) {
     if (p.life <= 0) particles.splice(i, 1);
   }
   if (shake > 0) shake *= 0.86;
+  if (particles.length < 220 && Math.random() < dt * 8) {
+    particles.push({
+      x: Math.random() * W, y: Math.random() * H * 0.6,
+      vx: (Math.random() - 0.5) * 15, vy: 20 + Math.random() * 30,
+      life: 1.2 + Math.random(), maxLife: 2, color: 'rgba(140,180,255,0.4)', size: 1.5 + Math.random() * 2
+    });
+  }
 
   if (waveTimer > waveDuration && spawnQueue.length === 0 && enemies.length === 0 && !boss) showUpgrades();
   updateHUD();
@@ -675,9 +688,9 @@ function draw() {
 
   const bg = sprites.background;
   if (bg && bg.complete && bg.naturalWidth > 0) {
-    const scale = Math.max(W / bg.naturalWidth, H / bg.naturalHeight);
-    const bw = bg.naturalWidth * scale;
-    const bh = bg.naturalHeight * scale;
+    const bgScale = Math.max(W / bg.naturalWidth, H / bg.naturalHeight);
+    const bw = bg.naturalWidth * bgScale;
+    const bh = bg.naturalHeight * bgScale;
     const extra = Math.max(0, bh - H);
     const pan = extra ? (Math.sin(bgOffset * 0.15) * 0.5 + 0.5) * extra : 0;
     ctx.drawImage(bg, (W - bw) / 2, -pan, bw, bh);
@@ -716,8 +729,9 @@ function draw() {
 
   for (const e of enemies) {
     const img = sprites[e.sprite];
-    drawShadow(e.x, e.y + e.drawH * 0.42, e.drawH);
-    const drawn = drawSprite(img, e.x, e.y, e.drawH, e.hitFlash > 0);
+    const drawH = e.drawH * scale;
+    drawShadow(e.x, e.y + drawH * 0.42, drawH);
+    const drawn = drawSprite(img, e.x, e.y, drawH, e.hitFlash > 0);
     if (!drawn) {
       ctx.fillStyle = '#8060a0';
       ctx.beginPath();
@@ -727,9 +741,9 @@ function draw() {
     if (e.isBoss) {
       const bw = 54, bh = 5;
       ctx.fillStyle = 'rgba(20,8,8,0.75)';
-      ctx.fillRect(e.x - bw / 2, e.y - e.drawH * 0.55, bw, bh);
+      ctx.fillRect(e.x - bw / 2, e.y - drawH * 0.55, bw, bh);
       ctx.fillStyle = '#ff4060';
-      ctx.fillRect(e.x - bw / 2, e.y - e.drawH * 0.55, bw * Math.max(0, e.hp / e.maxHp), bh);
+      ctx.fillRect(e.x - bw / 2, e.y - drawH * 0.55, bw * Math.max(0, e.hp / e.maxHp), bh);
     }
   }
 
@@ -742,8 +756,9 @@ function draw() {
   }
 
   if (player) {
-    drawShadow(player.x, player.y + 48, 70);
-    const drawn = drawSprite(sprites.player, player.x, player.y, 96, player.hitFlash > 0);
+    const playerH = 96 * scale;
+    drawShadow(player.x, player.y + playerH * 0.5, playerH * 0.72);
+    const drawn = drawSprite(sprites.player, player.x, player.y, playerH, player.hitFlash > 0);
     if (!drawn) {
       ctx.fillStyle = '#2060c0';
       ctx.beginPath();
@@ -802,7 +817,7 @@ window.TIMEFALL = {
   },
   forceBossEscape() {
     if (!boss) spawnEnemy(4, true);
-    if (boss) boss.y = H + 80;
+    if (boss) boss.y = H + 100;
   },
   giveUpgrade(id) {
     const u = upgradesPool.find(x => x.id === id);
