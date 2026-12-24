@@ -94,8 +94,9 @@ const totalSprites = Object.keys(spriteFiles).length;
 function loadSprites() {
   for (const [key, src] of Object.entries(spriteFiles)) {
     const img = new Image();
-    img.onload = () => { sprites[key] = img; loaded++; };
-    img.onerror = () => { loaded++; };
+    sprites[key] = img; // assign immediately
+    img.onload = () => { loaded++; };
+    img.onerror = () => { console.warn('Failed to load', src); loaded++; };
     img.src = src;
   }
 }
@@ -351,11 +352,12 @@ function draw() {
   if (shake>0.6) ctx.translate((Math.random()-0.5)*shake, (Math.random()-0.5)*shake);
 
   // Background
-  if (sprites.background) {
-    const bh = sprites.background.height * (W / sprites.background.width);
+  const bg = sprites.background;
+  if (bg && bg.complete && bg.naturalWidth > 0) {
+    const bh = bg.height * (W / bg.width);
     let y = (bgOffset % bh) - bh;
     while (y < H) {
-      ctx.drawImage(sprites.background, 0, y, W, bh);
+      ctx.drawImage(bg, 0, y, W, bh);
       y += bh;
     }
   } else {
@@ -364,10 +366,11 @@ function draw() {
   }
 
   // Police box in background
-  if (sprites.policebox && wave <= 4) {
+  const pb = sprites.policebox;
+  if (pb && pb.complete && pb.naturalWidth > 0 && wave <= 4) {
     const pw = 70, ph = 110;
     ctx.globalAlpha = 0.55;
-    ctx.drawImage(sprites.policebox, W*0.08, H*0.55, pw, ph);
+    ctx.drawImage(pb, W*0.08, H*0.55, pw, ph);
     ctx.globalAlpha = 1;
   }
 
@@ -397,8 +400,9 @@ function draw() {
     ctx.save();
     ctx.translate(e.x, e.y);
     if (e.hitFlash > 0) ctx.globalAlpha = 0.6;
-    if (img) ctx.drawImage(img, -size/2, -size/2, size, size);
-    else {
+    if (img && img.complete && img.naturalWidth > 0) {
+      ctx.drawImage(img, -size/2, -size/2, size, size);
+    } else {
       ctx.fillStyle = '#8060a0';
       ctx.beginPath(); ctx.arc(0,0,e.r,0,Math.PI*2); ctx.fill();
     }
@@ -417,9 +421,10 @@ function draw() {
   }
 
   // Player
-  if (player && sprites.player) {
+  const pImg = sprites.player;
+  if (player && pImg && pImg.complete && pImg.naturalWidth > 0) {
     const size = player.r * 2.6;
-    ctx.drawImage(sprites.player, player.x - size/2, player.y - size/2, size, size);
+    ctx.drawImage(pImg, player.x - size/2, player.y - size/2, size, size);
   } else if (player) {
     ctx.fillStyle = '#2060c0';
     ctx.beginPath(); ctx.arc(player.x, player.y, player.r, 0, Math.PI*2); ctx.fill();
