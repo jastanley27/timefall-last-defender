@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<link rel="icon" href="data:,">
 <title>TIMEFALL: LAST DEFENDER</title>
 <style>
 @font-face {
@@ -43,8 +44,9 @@ html, body {
   color:#e8e8ff;
 }
 #game { position:fixed; inset:0; display:block; }
-#ui { position:fixed; inset:0; pointer-events:none; }
+#ui { position:fixed; inset:0; pointer-events:none; z-index:20; }
 #ui.hidden { display:none; }
+#ui.above-overlay { z-index:40; }
 
 .hud {
   position:absolute;
@@ -139,6 +141,13 @@ html, body {
   background:
     radial-gradient(ellipse at 50% 30%, rgba(16,12,32,0.55) 0%, rgba(4,3,12,0.82) 70%),
     rgba(3,3,10,0.72);
+}
+#overlay.upgrade {
+  justify-content:center;
+  padding-top: max(78px, calc(env(safe-area-inset-top) + 62px));
+  background:
+    radial-gradient(ellipse at 50% 38%, rgba(18,12,40,0.28) 0%, rgba(6,4,16,0.52) 62%, rgba(3,2,10,0.68) 100%),
+    linear-gradient(180deg, rgba(4,3,12,0.34) 0%, rgba(4,3,12,0.18) 46%, rgba(3,2,10,0.5) 100%);
 }
 #overlay h1 {
   font-family:'Orbitron', 'Rajdhani', system-ui, sans-serif;
@@ -433,8 +442,8 @@ function enemyDrawWidth(sprite, drawH) {
 function spawnEnemy(defIdx, isBoss=false) {
   const def = enemyDefs[defIdx % enemyDefs.length];
   const drawH = isBoss ? 156 : def.drawH;
-  const drawW = enemyDrawWidth(def.sprite, drawH);
-  const margin = Math.max(36, drawW * 0.52 + 8);
+  const drawW = enemyDrawWidth(def.sprite, drawH * 1.12);
+  const margin = Math.max(42, drawW * 0.5 + 16);
   const x = margin + Math.random() * Math.max(1, W - margin * 2);
   const y = isBoss
     ? playfieldTop() + drawH * 0.55 + 16
@@ -461,7 +470,11 @@ function startWave() {
 }
 
 function setOverlayMode(mode) {
-  overlay.classList.toggle('solid', mode !== 'title');
+  overlay.classList.toggle('solid', mode === 'gameover');
+  overlay.classList.toggle('upgrade', mode === 'upgrade');
+  const raised = mode === 'upgrade' || mode === 'gameover';
+  uiEl.classList.toggle('above-overlay', raised);
+  touchZone.style.pointerEvents = raised ? 'none' : 'auto';
 }
 
 function showUpgrades() {
@@ -482,6 +495,7 @@ function showUpgrades() {
       overlay.classList.remove('active');
       upgradesEl.style.display='none';
       startBtn.style.display='';
+      setOverlayMode('play');
       startWave();
     };
   });
@@ -628,8 +642,8 @@ function update(dt) {
     if (e.spawnFade>0) e.spawnFade -= dt;
     e.y += e.speed * dt;
     if (e.flying) e.x += Math.sin(time*1.8 + e.y*0.01)*40*dt;
-    const halfW = enemyDrawWidth(e.sprite, e.drawH) * 0.5;
-    e.x = Math.max(halfW + 8, Math.min(W - halfW - 8, e.x));
+    const halfW = enemyDrawWidth(e.sprite, e.drawH * 1.12) * 0.5;
+    e.x = Math.max(halfW + 16, Math.min(W - halfW - 16, e.x));
     if (Math.hypot(e.x-player.x, e.y-player.y) < e.r + player.r - 6) {
       player.hp -= e.dmg * dt * 2.0;
       shake = Math.max(shake, 7);
@@ -794,7 +808,7 @@ function drawCutout(img, x, y, targetH, glow, opts={}) {
     ctx.globalAlpha = Math.min(0.7, flash * 6);
     ctx.drawImage(img, -size.w/2, -size.h/2, size.w, size.h);
   } else {
-    ctx.filter = opts.bright ? 'brightness(1.34) contrast(1.1)' : 'brightness(1.18) contrast(1.08)';
+    ctx.filter = opts.bright ? 'brightness(1.34) contrast(1.1)' : (opts.boss ? 'brightness(1.28) contrast(1.12)' : 'brightness(1.18) contrast(1.08)');
     ctx.drawImage(img, -size.w/2, -size.h/2, size.w, size.h);
     ctx.filter = 'none';
   }
@@ -820,21 +834,21 @@ function drawBolt(p) {
   ctx.rotate(ang);
   ctx.shadowColor = p.color;
   ctx.shadowBlur = 16;
-  const trail = ctx.createLinearGradient(-26, 0, 12, 0);
+  const trail = ctx.createLinearGradient(-36, 0, 16, 0);
   trail.addColorStop(0, 'rgba(80,200,255,0)');
-  trail.addColorStop(0.55, p.color);
+  trail.addColorStop(0.45, p.color);
   trail.addColorStop(1, '#ffffff');
   ctx.fillStyle = trail;
   ctx.beginPath();
-  ctx.moveTo(-24, 0);
-  ctx.lineTo(2, -6.2);
-  ctx.lineTo(15, 0);
-  ctx.lineTo(2, 6.2);
+  ctx.moveTo(-34, 0);
+  ctx.lineTo(3, -3.6);
+  ctx.lineTo(18, 0);
+  ctx.lineTo(3, 3.6);
   ctx.closePath();
   ctx.fill();
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
-  ctx.ellipse(6, 0, 4.2, 1.7, 0, 0, Math.PI * 2);
+  ctx.ellipse(8, 0, 5.4, 1.35, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
@@ -979,7 +993,7 @@ function beginRun(startWaveNum=1) {
   startBtn.style.display = '';
   upgradesEl.style.display = 'none';
   statsEl.innerHTML = '';
-  setOverlayMode('title');
+  setOverlayMode('play');
   wave = startWaveNum;
   startWave();
 }
