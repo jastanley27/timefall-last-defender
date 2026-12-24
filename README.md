@@ -4,4 +4,4 @@ Portrait mobile survival shooter. Drag to move, auto-fire, and hold the timeline
 
 Transparent WebP cutouts, a layered ruined-skyline battlefield, and local Orbitron / Rajdhani fonts keep the game readable on phone screens. Best scores are stored locally in the browser.
 
-Serve the folder over HTTP and open `index.html`. Add `?wave=5` to jump into a boss wave for testing.
+Play from `index.html` on GitHub Pages, or serve the folder over HTTP. Add `?wave=5` to jump into a boss wave for testing.
